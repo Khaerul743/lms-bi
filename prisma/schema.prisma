@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DOSEN
+  MAHASISWA
+}
+
+enum QuizOptionKey {
+  A
+  B
+  C
+  D
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  username     String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+
+  coursesTaught    Course[]         @relation("LecturerCourses")
+  enrollments      Enrollment[]
+  materialAccesses MaterialAccess[]
+  submissions      Submission[]
+  quizAttempts     QuizAttempt[]
+}
+
+model Course {
+  id         Int      @id @default(autoincrement())
+  name       String
+  lecturerId Int
+  createdAt  DateTime @default(now())
+
+  lecturer    User         @relation("LecturerCourses", fields: [lecturerId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+  materials   Material[]
+  assignments Assignment[]
+  quizzes     Quiz[]
+
+  @@index([lecturerId])
+}
+
+model Enrollment {
+  id         Int      @id @default(autoincrement())
+  courseId   Int
+  studentId  Int
+  enrolledAt DateTime @default(now())
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, studentId])
+  @@index([studentId])
+}
+
+model Material {
+  id             Int      @id @default(autoincrement())
+  courseId       Int
+  title          String
+  content        String   @db.Text
+  attachmentName String?
+  attachmentPath String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  course   Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  accesses MaterialAccess[]
+
+  @@index([courseId])
+}
+
+model MaterialAccess {
+  id         Int      @id @default(autoincrement())
+  materialId Int
+  studentId  Int
+  openedAt   DateTime @default(now())
+
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  student  User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, studentId])
+  @@index([studentId])
+}
+
+model Assignment {
+  id          Int      @id @default(autoincrement())
+  courseId    Int
+  title       String
+  description String   @db.Text
+  dueDate     DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([courseId])
+}
+
+model Submission {
+  id           Int       @id @default(autoincrement())
+  assignmentId Int
+  studentId    Int
+  fileName     String
+  filePath     String
+  submittedAt  DateTime  @default(now())
+  score        Float?
+  feedback     String?   @db.Text
+  gradedAt     DateTime?
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+}
+
+model Quiz {
+  id        Int      @id @default(autoincrement())
+  courseId  Int
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course    Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([courseId])
+}
+
+model QuizQuestion {
+  id            Int           @id @default(autoincrement())
+  quizId        Int
+  questionText  String        @db.Text
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctOption QuizOptionKey
+  order         Int           @default(0)
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+}
+
+model QuizAttempt {
+  id          Int      @id @default(autoincrement())
+  quizId      Int
+  studentId   Int
+  score       Float
+  answersJson String   @db.Text
+  completedAt DateTime @default(now())
+
+  quiz    Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, studentId])
+  @@index([studentId])
+}
+
